@@ -22,9 +22,13 @@ router.post('/signup', async (req: Request, res: Response): Promise<void> => {
     const validatedData = signupSchema.parse(req.body);
 
     // Create user in Supabase Auth
+    // Note: If email confirmation is enabled, user must confirm email before login
     const { data: authData, error: authError } = await supabaseClient.auth.signUp({
       email: validatedData.email,
-      password: validatedData.password
+      password: validatedData.password,
+      options: {
+        emailRedirectTo: undefined // Can be set to your frontend URL for email confirmation
+      }
     });
 
     if (authError || !authData.user) {
@@ -74,6 +78,13 @@ router.post('/login', async (req: Request, res: Response): Promise<void> => {
     });
 
     if (error || !data.session) {
+      // Provide helpful error message for email confirmation
+      if (error?.message?.includes('Email not confirmed') || error?.message?.includes('not confirmed')) {
+        res.status(401).json({ 
+          error: 'Email not confirmed. Please check your email and click the confirmation link, or disable email confirmation in Supabase settings for development.' 
+        });
+        return;
+      }
       res.status(401).json({ error: error?.message || 'Invalid credentials' });
       return;
     }
